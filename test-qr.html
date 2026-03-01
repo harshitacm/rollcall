@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>QR Test</title>
+</head>
+<body>
+
+<h2>QR Backend Test</h2>
+<button onclick="generateQR()">Generate QR</button>
+
+<div id="qr" style="margin-top:20px;"></div>
+
+<hr>
+<h3>Scan QR</h3>
+<div id="reader" style="width:300px;"></div>
+<p id="scan-result"></p>
+
+<!-- LIBRARIES -->
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs2@0.0.2/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.7/html5-qrcode.min.js"></script>
+
+<script>
+// ---------- GENERATE QR ----------
+async function generateQR() {
+  const box = document.getElementById("qr");
+  box.innerHTML = "Generating...";
+
+  try {
+    const res = await fetch("http://localhost:5000/api/qr/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        facultyId: "FAC001",
+        subject: "Test Subject"
+      })
+    });
+
+    const data = await res.json();
+
+    if (!data.success) {
+      box.innerHTML = "Failed";
+      return;
+    }
+
+    box.innerHTML = "";
+    new QRCode(box, {
+      text: data.token,
+      width: 200,
+      height: 200
+    });
+
+  } catch (e) {
+    console.error(e);
+    box.innerHTML = "Server error";
+  }
+}
+
+// ---------- SCAN QR ----------
+</script>
+
+<button onclick="startScan()">Start Scan</button>
+
+<script>
+let scanner;
+
+function startScan() {
+  if (scanner) return;
+
+  scanner = new Html5Qrcode("reader");
+
+  scanner.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: 250 },
+    async (decodedText) => {
+      await scanner.stop();
+
+      document.getElementById("scan-result").innerText =
+        "Scanned: " + decodedText;
+
+      const res = await fetch("http://localhost:5000/api/qr/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: decodedText,
+          studentId: "STU001"
+        })
+      });
+
+      const data = await res.json();
+      alert(data.message || "Done");
+    },
+    () => {}
+  );
+}
+</script>
+
+</body>
+</html>
